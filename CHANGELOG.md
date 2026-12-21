@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0 — 2026-12-21
+
+- **A source that is starved from the moment the channel opens is switched after about 35
+  seconds**, not 85. The warm-up and Confirm for are there for dips that heal by themselves in
+  the middle of a stream; a source below Trigger below with an empty cushion on its first two
+  telemetry lines has never delivered enough, so the channel moves on at the second line. The
+  bytes counted between the two lines must agree. A shortfall that starts later is judged as
+  before, and there is nothing to set.
+- **Replay the log** counts these triggers too.
+
 ## 0.10.0 — 2026-11-17
 
 - **Needs Dispatcharr 0.34.0.** That version runs plugin actions in a background worker, where
