@@ -24,7 +24,9 @@ Decisions, traps and the release routine. What the plugin does for a user is in 
   stays 45 s.
 - **A source starved from its first line is switched at the second** (0.11.0, chosen by the
   operator on 21 December 2026; the number is `STARVED_START_LINES`, not a setting). The warm-up
-  and the confirmation put the switch 84-86 s after the tune on the bench. The dips behind the
+  and the confirmation put the switch 84-86 s after the tune on the bench; it now comes at 37 s,
+  measured at 25% and at 50% on Dispatcharr 0.35.0, whose own analysis arms on such a source only
+  after 120 s. The dips behind the
   45 s happen mid-stream: of 453 real tunes from 12 to 21 December, two had a starving first line,
   and both viewers hopped away before the second. The first line does not enter the long rule's
   count, which triggers exactly as before. Until `in_total` spans 30 s the measure is `in`, a

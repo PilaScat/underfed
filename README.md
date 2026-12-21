@@ -90,7 +90,7 @@ entry in its chain and the viewer keeps watching.
 A source that is starved from the moment the channel opens does not wait for the warm-up or
 the confirmation window: when its first two telemetry lines are both under the threshold with
 the cushion at zero, and the bytes counted between them agree, the channel moves on at the
-second one, about 30 seconds after the tune.
+second one, about 35 seconds after the tune.
 
 Some sources arrive with their audio and video timestamps minutes apart. ffmpeg keeps one
 offset for the whole input and flips it on every packet, so each packet gets the time ffmpeg
