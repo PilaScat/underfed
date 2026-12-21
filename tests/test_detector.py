@@ -36,8 +36,50 @@ def test_nothing_triggers_before_the_shortfall_has_lasted_long_enough():
     assert feed(Detector(QUICK), lines) == []
 
 
-def test_the_warm_up_window_suppresses_a_source_that_starts_bad():
-    assert feed(Detector(QUICK), ticks(0, 4, starving)) == []
+def test_a_source_starved_from_its_first_line_triggers_at_the_second():
+    verdicts = feed(Detector(QUICK), ticks(0, 4, starving))
+    assert len(verdicts) == 1
+    assert verdicts[0].at == parse(starving(1)).at
+    assert verdicts[0].seconds == STEP_SECONDS
+
+
+def test_one_starving_line_at_the_start_is_not_enough():
+    assert feed(Detector(QUICK), ticks(0, 1, starving)) == []
+
+
+def test_the_warm_up_window_holds_for_a_source_whose_first_line_is_healthy():
+    assert feed(Detector(QUICK), ticks(0, 1, healthy) + ticks(1, 3, starving)) == []
+
+
+def test_a_healthy_line_after_a_starving_start_closes_the_start_rule():
+    lines = ticks(0, 1, starving) + ticks(1, 1, healthy) + ticks(2, 2, starving)
+    assert feed(Detector(QUICK), lines) == []
+
+
+def test_an_untrustworthy_content_rate_at_the_start_closes_the_start_rule():
+    lines = [line(0, cushion=0, inbound=0.1, crate=0.2)] + ticks(1, 3, starving)
+    assert feed(Detector(QUICK), lines) == []
+
+
+def test_a_cushion_at_the_start_is_not_a_shortfall():
+    lines = [line(tick, cushion=3, inbound=1.0) for tick in range(4)]
+    assert feed(Detector(QUICK), lines) == []
+
+
+def test_a_starving_start_that_goes_on_repeats_at_the_confirmation_interval():
+    verdicts = feed(Detector(QUICK), ticks(0, 9, starving))
+    assert [verdict.seconds for verdict in verdicts] == [15, 60, 105]
+
+
+def test_a_starving_start_the_counter_contradicts_waits_for_the_next_line():
+    lines = counted(0, 1, 1.0, 1000, cushion=0, inbound=1.0)
+    lines += counted(1, 1, 3.5, 1002, cushion=0, inbound=1.0)
+    assert feed(Detector(QUICK), lines) == []
+
+
+def test_a_starving_start_the_counter_confirms_triggers():
+    verdicts = feed(Detector(QUICK), counted(0, 2, 1.0, 1000, cushion=0, inbound=1.0))
+    assert len(verdicts) == 1
 
 
 def test_a_source_that_recovers_and_starves_again_triggers_twice():
@@ -129,8 +171,13 @@ def test_an_untrustworthy_content_rate_is_ignored():
 
 
 def test_a_gap_in_the_log_restarts_the_warm_up():
-    lines = ticks(0, WARM, healthy) + ticks(100, 4, starving)
+    lines = ticks(0, WARM, healthy) + ticks(100, 1, healthy) + ticks(101, 3, starving)
     assert feed(Detector(QUICK), lines) == []
+
+
+def test_a_source_that_comes_back_starved_after_a_gap_triggers_at_the_second_line():
+    lines = ticks(0, WARM, healthy) + ticks(100, 2, starving)
+    assert len(feed(Detector(QUICK), lines)) == 1
 
 
 def test_two_sources_are_judged_apart():

@@ -22,12 +22,22 @@ Decisions, traps and the release routine. What the plugin does for a user is in 
   earlier on real starvation, but it also fired on dips that heal on their own within 15-30 s,
   healthy reference feeds included. Every switch costs a hitch and one of the two an hour, so it
   stays 45 s.
+- **A source starved from its first line is switched at the second** (0.11.0, chosen by the
+  operator on 21 December 2026; the number is `STARVED_START_LINES`, not a setting). The warm-up
+  and the confirmation put the switch 84-86 s after the tune on the bench. The dips behind the
+  45 s happen mid-stream: of 453 real tunes from 12 to 21 December, two had a starving first line,
+  and both viewers hopped away before the second. The first line does not enter the long rule's
+  count, which triggers exactly as before. Until `in_total` spans 30 s the measure is `in`, a
+  120 s average that is stale after a watcher restart, so `_counter_agrees` also wants the bytes
+  between the first two lines under the threshold. Replayed on the three fixtures and on 12-21
+  December 2026 (55,155 lines, 87 sources): no trigger lost, four more on 7-8 September, all
+  starved, and in December only the bench's starved source.
 - **The reference evening** is 7-8 September 2026 (UTC), kept in
-  `tests/fixtures/delaybuf-2026-09-07-08.log.gz`: 45 triggers at Stable after 0, all on 202096,
-  94281, 202121 and 202099; 79 at 180, one of them on 272355 at 17:57, which had the cushion
-  empty and fed the player 1.64 of 4.6 Mbps while `in` still read 3.6 (0.2.1 found 44 and 58,
-  on the four only). Retune only with that test and a replay of a fresh log. Replay counts
-  triggers, not switches.
+  `tests/fixtures/delaybuf-2026-09-07-08.log.gz`: 49 triggers at Stable after 0, all on 202096,
+  94281, 202121, 202099 and 542034; 83 at 180, one of them on 272355 at 17:57, which had the
+  cushion empty and fed the player 1.64 of 4.6 Mbps while `in` still read 3.6 (0.2.1 found 44 and 58,
+  0.10.0 45 and 79, neither with 542034). Retune only with that test and a replay of a fresh log.
+  Replay counts triggers, not switches.
 - **Timestamp discontinuities** (0.4.0): a source whose audio and video timestamps are far apart
   makes reservoarr's ffmpeg correct every packet, which swallows the video's gaps and leaves the
   sound behind, 7.8 s after 20 minutes on 14 September 2026. The signal is the `timestamp
