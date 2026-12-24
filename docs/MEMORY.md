@@ -50,6 +50,10 @@ Decisions, traps and the release routine. What the plugin does for a user is in 
   The shortfall keeps 45 s: the CDN delivers in bursts of about ten seconds, and there is no
   measure of shorter false alarms. On the 14 September replay the 15 s confirmation still
   triggers only on the broken feed.
+- **The status is read again right before a switch** (0.12.0). The copy the watcher keeps is up to
+  five seconds old, and `next_stream` moves on from whatever is on air: a channel Dispatcharr had
+  just moved to its second source went to the third. A status that cannot be read means no
+  switch. A move of Dispatcharr's that starts after that read can still collide.
 - **The watcher is a detached process** without Django, talking to Dispatcharr over HTTP.
 - **A leader-elected service keeps it running** (0.10.0). On Dispatcharr 0.34.0 actions and
   event hooks run in a Celery worker, where the old `restart` bound to `channel_start` always

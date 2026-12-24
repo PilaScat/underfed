@@ -249,11 +249,7 @@ class Watcher:
     def _refresh(self) -> None:
         now = time.monotonic()
         if now - self._status_at >= STATUS_REFRESH_SECONDS:
-            self._status_at = now
-            try:
-                self.active = dict(self.client.active())
-            except ApiError as error:
-                self.journal.write("api_error", where="status", detail=str(error))
+            self._read_status()
         if now - self._catalogue_at >= MAPPING_REFRESH_SECONDS:
             self._catalogue_at = now
             try:
@@ -261,6 +257,15 @@ class Watcher:
             except ApiError as error:
                 self._catalogue_at = now - MAPPING_REFRESH_SECONDS + CATALOGUE_RETRY_SECONDS
                 self.journal.write("api_error", where="catalogue", detail=str(error))
+
+    def _read_status(self) -> bool:
+        self._status_at = time.monotonic()
+        try:
+            self.active = dict(self.client.active())
+        except ApiError as error:
+            self.journal.write("api_error", where="status", detail=str(error))
+            return False
+        return True
 
     def _consume(self, line: str) -> None:
         from .telemetry import parse, parse_corrupt_loop, parse_discontinuity
@@ -295,6 +300,9 @@ class Watcher:
                 self._act(loops.feed, self._loops_facts(loops))
 
     def _act(self, feed: str, facts: dict) -> None:
+        if not self._read_status():
+            self.journal.write("skipped", reason="channel status not readable", **facts)
+            return
         channel = self.active.get(feed)
         if channel is None:
             self.journal.write("skipped", reason="channel not streaming", **facts)

@@ -21,11 +21,14 @@ class FakeClient:
         self._catalogue = catalogue
         self._fails = fails
         self.breaks = False
+        self.unreachable = False
         self.switched: list[str] = []
         self.chains: list[tuple[int, list[int]]] = []
         self.catalogue_calls = 0
 
     def active(self) -> dict:
+        if self.unreachable:
+            raise ApiError("GET /proxy/ts/status failed: timed out")
         if self.breaks:
             raise ValueError("invalid literal for int() with base 10: 'abc'")
         return dict(self._active)
@@ -163,6 +166,25 @@ def test_a_channel_that_is_not_streaming_is_left_alone(tmp_path: Path):
     starve(watcher)
     assert client.switched == []
     assert events(watcher)[-1]["reason"] == "channel not streaming"
+
+
+def test_a_channel_dispatcharr_has_just_moved_is_left_alone(tmp_path: Path):
+    watcher, client = build(tmp_path, streaming(), chain_with_alternative())
+    client._active = {
+        "548109.ts": replace(streaming()[UNO], feed="548109.ts"),
+    }
+    assert UNO in watcher.active
+    starve(watcher)
+    assert client.switched == []
+    assert events(watcher)[-1]["reason"] == "channel not streaming"
+
+
+def test_a_channel_whose_status_cannot_be_read_is_left_alone(tmp_path: Path):
+    watcher, client = build(tmp_path, streaming(), chain_with_alternative())
+    client.unreachable = True
+    starve(watcher)
+    assert client.switched == []
+    assert events(watcher)[-1]["reason"] == "channel status not readable"
 
 
 def test_it_never_moves_a_channel_onto_the_slate(tmp_path: Path):
