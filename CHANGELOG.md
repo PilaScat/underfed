@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 — 2026-12-24
+
+- **A source that is starved from the moment the channel opens is left to Dispatcharr.** Since
+  0.35.1 Dispatcharr notices it after about 10 seconds and moves the channel on by itself. The
+  rule added in 0.11.0 fired at the same moment, and a channel moved by both skipped a source.
+  Dispatcharr 0.35.0 takes over two minutes on such a source; there this plugin moves it after
+  about 85 seconds, as it did before 0.11.0.
+- **The source on air is checked again right before a switch.** The watcher relied on a channel
+  status up to five seconds old, so it could move a channel that Dispatcharr had just moved. If
+  the status cannot be read, the channel stays where it is.
+
 ## 0.11.0 — 2026-12-21
 
 - **A source that is starved from the moment the channel opens is switched after about 35
