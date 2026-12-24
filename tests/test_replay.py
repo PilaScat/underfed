@@ -13,13 +13,13 @@ from underfed.replay import run
 QUICK = Thresholds(ratio=0.70, confirm_seconds=45, warmup_seconds=60, stable_seconds=180)
 EIGHT_SEPTEMBER = Path(__file__).parent / "fixtures" / "delaybuf-2026-09-07-08.log.gz"
 FOURTEEN_SEPTEMBER = Path(__file__).parent / "fixtures" / "delaybuf-2026-09-14.log.gz"
-STARVED_FEEDS = {"202096.ts", "94281.ts", "202121.ts", "202099.ts", "542034.ts"}
+STARVED_FEEDS = {"202096.ts", "94281.ts", "202121.ts", "202099.ts"}
 STARVED_AT_1757 = "272355.ts"
 
 
 @pytest.mark.parametrize(
     ("stable_seconds", "triggers", "feeds"),
-    [(0, 49, STARVED_FEEDS), (180, 83, STARVED_FEEDS | {STARVED_AT_1757})],
+    [(0, 45, STARVED_FEEDS), (180, 79, STARVED_FEEDS | {STARVED_AT_1757})],
 )
 def test_the_evening_of_8_september_triggers_only_on_the_starved_feeds(
     tmp_path: Path, stable_seconds: int, triggers: int, feeds: set[str]
@@ -49,18 +49,6 @@ def test_the_feed_caught_at_17_57_was_feeding_the_player_below_half_the_content_
         if f"[{STARVED_AT_1757}]" in line and "cushion=0s" in line
     ]
     assert len(lines) >= 4
-
-
-def test_the_feeds_starved_from_the_tune_are_caught_on_their_second_line(tmp_path: Path):
-    log = tmp_path / "delaybuf.log"
-    log.write_bytes(gzip.decompress(EIGHT_SEPTEMBER.read_bytes()))
-    early = [hit for hit in run(log, Thresholds()).hits if hit.seconds <= 16]
-    assert [(hit.feed, hit.when(0), hit.percent) for hit in early] == [
-        ("202096.ts", "07 Sep 09:48:49", 56),
-        ("542034.ts", "08 Sep 19:07:37", 37),
-        ("542034.ts", "08 Sep 19:11:56", 37),
-        ("94281.ts", "08 Sep 20:23:19", 32),
-    ]
 
 
 def fourteen_september(tmp_path: Path) -> Path:

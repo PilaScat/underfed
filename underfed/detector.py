@@ -18,7 +18,6 @@ from .constants import (
     INGEST_WINDOW_SECONDS,
     MIN_TRUSTED_CRATE_MBPS,
     SAMPLE_GAP_TOLERANCE_SECONDS,
-    STARVED_START_LINES,
 )
 from .telemetry import Sample
 
@@ -102,15 +101,9 @@ class FeedState:
     healthy_since: float | None = None
     reported_at: float | None = None
     verdicts: int = 0
-    lines: int = 0
-    starving_lines: int = 0
     totals: deque[tuple[float, int]] = field(default_factory=deque)
     ingest_mbps: float = 0.0
     measure: str = MEASURE_AVERAGE
-
-    @property
-    def starved_from_start(self) -> bool:
-        return self.lines == self.starving_lines >= STARVED_START_LINES
 
 
 def ingest(state: FeedState, sample: Sample) -> tuple[float, str]:
@@ -136,33 +129,31 @@ class Detector:
     feeds: dict[str, FeedState] = field(default_factory=dict)
 
     def observe(self, sample: Sample) -> Verdict | None:
-        known = self.feeds.get(sample.feed)
-        if known is None or sample.at - known.last_at > SAMPLE_GAP_TOLERANCE_SECONDS:
+        state = self.feeds.get(sample.feed)
+        if state is None or sample.at - state.last_at > SAMPLE_GAP_TOLERANCE_SECONDS:
             state = FeedState(first_seen=sample.at, last_at=sample.at, last_sample=sample)
+            state.ingest_mbps, state.measure = ingest(state, sample)
             self.feeds[sample.feed] = state
-            self._read(state, sample)
             return None
 
-        state = known
-        starving = self._read(state, sample)
+        state.last_at = sample.at
+        state.last_sample = sample
+        state.ingest_mbps, state.measure = ingest(state, sample)
 
         if sample.crate_mbps < self.thresholds.min_crate_mbps:
             return None
 
-        if not starving:
+        if not self._is_starving(state, sample):
             self._recover(state, sample.at)
             return None
 
         state.healthy_since = None
         if state.starving_since is None:
             state.starving_since = sample.at
-        from_start = state.starved_from_start and self._counter_agrees(state, sample)
-        since = state.first_seen if from_start else state.starving_since
-        if not from_start:
-            if sample.at - state.first_seen < self.thresholds.warmup_seconds:
-                return None
-            if sample.at - since < self.thresholds.confirm_seconds:
-                return None
+        if sample.at - state.first_seen < self.thresholds.warmup_seconds:
+            return None
+        if sample.at - state.starving_since < self.thresholds.confirm_seconds:
+            return None
         if (
             state.reported_at is not None
             and sample.at - state.reported_at < self.thresholds.confirm_seconds
@@ -174,36 +165,17 @@ class Detector:
         return Verdict(
             feed=sample.feed,
             at=sample.at,
-            starving_since=since,
+            starving_since=state.starving_since,
             in_mbps=state.ingest_mbps,
             crate_mbps=sample.crate_mbps,
             measure=state.measure,
         )
-
-    def _read(self, state: FeedState, sample: Sample) -> bool:
-        state.last_at = sample.at
-        state.last_sample = sample
-        state.ingest_mbps, state.measure = ingest(state, sample)
-        starving = sample.crate_mbps >= self.thresholds.min_crate_mbps and self._is_starving(
-            state, sample
-        )
-        state.lines += 1
-        state.starving_lines += starving
-        return starving
 
     def _is_starving(self, state: FeedState, sample: Sample) -> bool:
         if sample.crate_mbps <= 0:
             return False
         ratio = state.ingest_mbps / sample.crate_mbps
         return ratio < self.thresholds.ratio and sample.cushion_seconds == 0
-
-    def _counter_agrees(self, state: FeedState, sample: Sample) -> bool:
-        if len(state.totals) < 2:
-            return True
-        first_at, first_total = state.totals[0]
-        last_at, last_total = state.totals[-1]
-        needed_mb = self.thresholds.ratio * sample.crate_mbps * (last_at - first_at) / 8
-        return last_total - first_total < needed_mb
 
     def _recover(self, state: FeedState, at: float) -> None:
         if state.healthy_since is None:

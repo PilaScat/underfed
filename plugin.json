@@ -124,7 +124,7 @@
       "label": "Ignore first (seconds)",
       "type": "number",
       "default": 60,
-      "help_text": "Right after a channel opens the measured content rate is not trustworthy yet. A source starved from its first telemetry line does not wait for it: it is switched at the second line, about 35 seconds in.",
+      "help_text": "Right after a channel opens the measured content rate is not trustworthy yet.",
       "section": "advanced"
     },
     {
